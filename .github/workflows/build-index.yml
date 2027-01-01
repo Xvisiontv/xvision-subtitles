@@ -1,0 +1,40 @@
+name: Build subtitle index
+
+# Rebuilds index/*.json from the files in library/.
+# The Android app reads index/by-imdb/<imdb>.json straight from this
+# repository (raw.githubusercontent.com, jsDelivr as mirror) — no server.
+
+on:
+  push:
+    paths:
+      - "library/**"
+      - "scripts/build_index.py"
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build index
+        env:
+          INDEX_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.repository.default_branch }}
+        run: python3 scripts/build_index.py --library library --output index --base-url "$INDEX_BASE_URL"
+
+      - name: Commit index
+        run: |
+          git config user.name "xvision-subtitle-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index
+          if git diff --cached --quiet; then
+            echo "Index unchanged"
+          else
+            git commit -m "Update subtitle index"
+            git push
+          fi
